@@ -18,7 +18,7 @@
  */
 'use strict';
 
-var CACHE_VERSION = 'v3';
+var CACHE_VERSION = 'v4';
 var CACHE_NAME = 'burguer-house-pwa-' + CACHE_VERSION;
 
 var PRECACHE_URLS = [
@@ -30,6 +30,9 @@ var PRECACHE_URLS = [
   'bh-icon-192.png',
   'bh-icon-512.png',
   'bh-icon-maskable-512.png',
+  'bh-icon-crm-192.png',
+  'bh-icon-crm-512.png',
+  'bh-icon-crm-maskable-512.png',
   'favicon.ico'
 ];
 
@@ -48,8 +51,10 @@ var NEVER_INTERCEPT = [
 self.addEventListener('install', function (event) {
   event.waitUntil(
     caches.open(CACHE_NAME).then(function (cache) {
-      // addAll é atômico: se um asset faltar, nada é cacheado pela metade.
-      return cache.addAll(PRECACHE_URLS);
+      // Um asset faltando não pode impedir a instalação do SW inteiro.
+      return Promise.all(PRECACHE_URLS.map(function (url) {
+        return cache.add(url).catch(function () {});
+      }));
     })
     // Sem skipWaiting automático: atualização é controlada pela página.
   );

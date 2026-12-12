@@ -337,6 +337,7 @@ def main() -> int:
         falha("arquivo existe: tests/shared.test.js", "não encontrado")
 
     # --- Fase 2: PWA (manifests, ícones, service worker, offline) ----------
+    manifest_ids, manifest_scopes = [], []
     for manifest_nome, pagina in (
         ("manifest-cardapio.webmanifest", CARDAPIO),
         ("manifest-pdv.webmanifest", PDV),
@@ -362,10 +363,28 @@ def main() -> int:
         else:
             falha(f"{manifest_nome}: start_url para a página oficial",
                   f"start_url={manifest.get('start_url')!r}")
-        if manifest.get("scope") == "./":
-            ok(f"{manifest_nome}: scope './'")
+        # Identidade distinta por app: id e scope restritos à própria
+        # página. Scope './' compartilhado fazia o Chrome tratar
+        # cardápio/PDV/Gestão como o mesmo app instalado.
+        esperado = f"./{pagina}"
+        manifest_ids.append(manifest.get("id"))
+        manifest_scopes.append(manifest.get("scope"))
+        if manifest.get("id") == esperado:
+            ok(f"{manifest_nome}: id próprio da página")
         else:
-            falha(f"{manifest_nome}: scope './'",
+            falha(f"{manifest_nome}: id próprio da página",
+                  f"id={manifest.get('id')!r}")
+        if manifest.get("scope") == esperado:
+            ok(f"{manifest_nome}: scope restrito à página")
+        else:
+            falha(f"{manifest_nome}: scope restrito à página",
+                  f"scope={manifest.get('scope')!r}")
+        if str(manifest.get("start_url", "")).startswith(
+                str(manifest.get("scope", ""))):
+            ok(f"{manifest_nome}: start_url dentro do scope")
+        else:
+            falha(f"{manifest_nome}: start_url dentro do scope",
+                  f"start_url={manifest.get('start_url')!r} "
                   f"scope={manifest.get('scope')!r}")
         icones = manifest.get("icons") or []
         tamanhos = {str(i.get("sizes", "")) for i in icones}
@@ -382,6 +401,17 @@ def main() -> int:
                 else:
                     falha(f"{manifest_nome}: ícone existe: {src}",
                           "arquivo não encontrado")
+
+    if len(set(manifest_ids)) == 3 and None not in manifest_ids:
+        ok("manifests: ids distintos entre cardápio/PDV/Gestão")
+    else:
+        falha("manifests: ids distintos entre cardápio/PDV/Gestão",
+              f"ids={manifest_ids!r}")
+    if len(set(manifest_scopes)) == 3 and None not in manifest_scopes:
+        ok("manifests: scopes distintos entre cardápio/PDV/Gestão")
+    else:
+        falha("manifests: scopes distintos entre cardápio/PDV/Gestão",
+              f"scopes={manifest_scopes!r}")
 
     sw = ler(root, "service-worker.js")
     if sw is not None:
