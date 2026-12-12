@@ -18,7 +18,7 @@
  */
 'use strict';
 
-var CACHE_VERSION = 'v2';
+var CACHE_VERSION = 'v3';
 var CACHE_NAME = 'burguer-house-pwa-' + CACHE_VERSION;
 
 var PRECACHE_URLS = [
