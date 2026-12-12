@@ -1,0 +1,40 @@
+# Burguer House — card-pio (repositório público)
+# Nunca commitar credenciais, exports ou dados de clientes.
+# Este arquivo NÃO ignora as páginas oficiais, imagens, README,
+# CHECKLIST-HOMOLOGACAO.md, firestore.rules nem tests/.
+
+# Sistema operacional / editores
+.DS_Store
+Thumbs.db
+Desktop.ini
+.vscode/
+.idea/
+*.swp
+*~
+
+# Segredos e ambiente local
+.env
+.env.*
+!.env.example
+*service-account*.json
+*firebase-adminsdk*.json
+*.pem
+*.key
+
+# Firebase local / emulador
+.firebase/
+firebase-debug.log
+firestore-debug.log
+ui-debug.log
+
+# Dependências e logs (se um dia houver build/testes com Node)
+node_modules/
+npm-debug.log*
+yarn-error.log*
+*.log
+
+# Backups e exportações (podem conter dados pessoais — guardar fora do repo)
+backups/
+exports/
+*.csv
+*.bak
