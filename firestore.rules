@@ -1,0 +1,398 @@
+// ============================================================================
+// Burguer House — Regras de segurança do Cloud Firestore
+// ----------------------------------------------------------------------------
+// ATENÇÃO — LEIA ANTES DE PUBLICAR
+//
+// 1. Estas regras foram escritas a partir do código das páginas e dos
+//    contratos combinados para a correção do sistema. As regras que estão
+//    hoje no console do Firebase são DESCONHECIDAS (não estavam no repo).
+//    Antes de publicar, exporte/copie as regras atuais do console e guarde
+//    essa cópia FORA do repositório público, para poder voltar atrás.
+//
+// 2. ORDEM SEGURA DE PUBLICAÇÃO (não inverta):
+//    a. Publicar primeiro o código novo das páginas (cardápio, PDV, Gestão,
+//       Precificação) já usando os contratos novos;
+//    b. Migrar o custo dos produtos: copiar `costPrice` de `products` para
+//       `product_costs/{productId}` e REMOVER `costPrice` de `products`
+//       (passo manual descrito no README). Enquanto `costPrice` estiver em
+//       `products`, ele é legível por qualquer visitante, porque a leitura
+//       de `products` precisa ser pública para o cardápio funcionar e o
+//       Firestore não filtra campos numa leitura;
+//    c. Substituir o placeholder de UID da precificação (ver isPricingUser);
+//    d. Testar estas regras no emulador do Firestore e/ou no simulador do
+//       console, por papel (visitante anônimo, cliente, equipe, precificação)
+//       — roteiro no CHECKLIST-HOMOLOGACAO.md;
+//    e. Só então publicar as regras, em horário de baixo movimento, com o
+//       PDV e o cardápio abertos para conferir na hora.
+//
+// 3. "Equipe" aqui = usuário autenticado que NÃO é anônimo
+//    (sign_in_provider != 'anonymous'). Isso só é seguro se as contas de
+//    e-mail/senha forem criadas manualmente pelo administrador no Firebase
+//    Authentication e o cadastro público estiver desativado. Se qualquer
+//    pessoa puder criar conta de e-mail/senha, ela vira "equipe" para estas
+//    regras. Audite os usuários do Auth antes de publicar. Evolução futura
+//    recomendada: custom claims de papel (admin/caixa/garçom).
+//
+// 4. A API externa de cupons, se usar o Admin SDK / conta de serviço, ignora
+//    estas regras (acesso de servidor). Confirme isso com o fornecedor da
+//    API: o resgate ideal é o backend atualizar o pedido e o `usedCount`,
+//    e não o navegador do cliente (ver comentário em orders/update).
+//
+// 5. Nenhum dado real foi acessado para escrever este arquivo; o sistema
+//    está em teste e o WhatsApp oficial da loja ainda não foi definido.
+// ============================================================================
+
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ------------------------------------------------------------------
+    // Funções auxiliares
+    // ------------------------------------------------------------------
+
+    // Há algum usuário autenticado (inclui o anônimo do cardápio)?
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    // Equipe: autenticado e não anônimo (login e-mail/senha do PDV/Gestão).
+    function isStaff() {
+      return signedIn()
+        && request.auth.token.firebase.sign_in_provider != 'anonymous';
+    }
+
+    // Usuário da precificação: um único UID autorizado.
+    // >>> SUBSTITUIR o placeholder abaixo pelo UID real ANTES de publicar <<<
+    // (Firebase Console > Authentication > usuário da precificação > UID).
+    // O UID real não foi copiado para cá de propósito: ele já existe como
+    // trava de tela na página de precificação, mas a trava que vale é esta.
+    // Enquanto o placeholder estiver aqui, ninguém acessa pricing_data —
+    // comportamento seguro, porém a página de precificação não salva.
+    function isPricingUser() {
+      return isStaff() && request.auth.uid in [
+        'SUBSTITUIR_PELO_UID_DO_USUARIO_DE_PRECIFICACAO'
+      ];
+    }
+
+    function isNonNegNumber(value) {
+      return value is number && value >= 0;
+    }
+
+    function isShortString(value, maxSize) {
+      return value is string && value.size() > 0 && value.size() <= maxSize;
+    }
+
+    // createdAt/updatedAt podem vir como milissegundos (number, relógio do
+    // cliente) ou como timestamp do servidor, conforme a página.
+    function isTimeValue(value) {
+      return (value is number && value > 0) || value is timestamp;
+    }
+
+    // ------------------------------------------------------------------
+    // Catálogo público: products e addons
+    // Leitura pública mínima para o cardápio funcionar sem login de equipe.
+    // Escrita só da equipe. Produtos NÃO podem carregar custo: o custo vive
+    // em product_costs (só equipe). A proibição de `costPrice` abaixo vale
+    // para o documento inteiro após a escrita; por isso a migração/remoção
+    // do campo legado precisa acontecer ANTES de publicar estas regras,
+    // senão até pausar um produto antigo pelo PDV será recusado.
+    // ------------------------------------------------------------------
+    match /products/{productId} {
+      allow read: if true;
+      allow create, update: if isStaff()
+        && !('costPrice' in request.resource.data)
+        && isShortString(request.resource.data.name, 160)
+        && isNonNegNumber(request.resource.data.price);
+      allow delete: if isStaff();
+    }
+
+    match /addons/{addonId} {
+      allow read: if true;
+      allow create, update: if isStaff()
+        && isShortString(request.resource.data.name, 120)
+        && isNonNegNumber(request.resource.data.price);
+      allow delete: if isStaff();
+    }
+
+    // Custo interno dos produtos: somente equipe, nunca público.
+    // Documento esperado: product_costs/{productId} com o custo (ex.:
+    // costPrice) e metadados de atualização definidos pela Gestão.
+    match /product_costs/{productId} {
+      allow read, delete: if isStaff();
+      allow create, update: if isStaff()
+        && (!('costPrice' in request.resource.data)
+            || isNonNegNumber(request.resource.data.costPrice))
+        && (!('cost' in request.resource.data)
+            || isNonNegNumber(request.resource.data.cost));
+    }
+
+    // ------------------------------------------------------------------
+    // Configurações (settings/*)
+    // - config: leitura pública (taxa, chave Pix, loja aberta/fechada,
+    //   whatsappNumber, banners e mensagens são exibidos ao cliente).
+    //   Não coloque segredo nenhum neste documento.
+    // - categories: leitura pública (o cardápio monta as categorias).
+    // - motoboys: leitura e escrita SÓ da equipe. O PDV (logado) precisa
+    //   ler a lista para despachar; o cardápio público não precisa dos
+    //   nomes dos entregadores, então não expomos. Se algum dia uma página
+    //   pública precisar disso, reavaliar — não abrir por conveniência.
+    // - qualquer outro documento de settings: só equipe.
+    // ------------------------------------------------------------------
+    match /settings/config {
+      allow read: if true;
+      allow write: if isStaff()
+        && (!('fee' in request.resource.data)
+            || isNonNegNumber(request.resource.data.fee))
+        && (!('storeOpen' in request.resource.data)
+            || request.resource.data.storeOpen is bool)
+        && (!('whatsappNumber' in request.resource.data)
+            || request.resource.data.whatsappNumber == null
+            || request.resource.data.whatsappNumber is string)
+        && (!('banners' in request.resource.data)
+            || (request.resource.data.banners is list
+                && request.resource.data.banners.size() <= 4));
+    }
+
+    match /settings/categories {
+      allow read: if true;
+      allow write: if isStaff();
+    }
+
+    match /settings/motoboys {
+      allow read, write: if isStaff();
+    }
+
+    match /settings/{settingId} {
+      allow read, write: if isStaff();
+    }
+
+    // ------------------------------------------------------------------
+    // Pedidos (orders)
+    // ------------------------------------------------------------------
+
+    // Validação básica do pedido criado pelo cliente (anônimo ou não).
+    // Não substitui validação no servidor: preços/itens continuam vindo do
+    // navegador. As regras garantem forma, coerência aritmética e autoria;
+    // conferir preço/pausa/loja aberta de verdade exige backend (pendência).
+    function validCustomerOrder(data) {
+      return data.keys().hasAll([
+          'customerUid', 'customerName', 'customerPhone', 'customerAddress',
+          'items', 'subtotal', 'discountAmount', 'deliveryFee', 'total',
+          'orderType', 'paymentMethod', 'status', 'source', 'createdAt'
+        ])
+        // Campos permitidos na criação pelo cliente (lista fechada: nada de
+        // motoboy, cancelReason, gift etc. vindos do navegador do cliente).
+        // Se o cardápio passar a gravar um campo novo, ele precisa entrar
+        // aqui ANTES de publicar — o checklist de homologação cobre isso.
+        && data.keys().hasOnly([
+          'customerUid', 'customerName', 'customerPhone', 'customerAddress',
+          'items', 'subtotal', 'discountAmount', 'deliveryFee', 'total',
+          'orderType', 'paymentMethod', 'status', 'source', 'createdAt',
+          'couponCode', 'couponId', 'couponStatus', 'couponRedeemedAt',
+          'changeFor', 'paymentStatus', 'deliveredAt', 'updatedAt',
+          'phone', 'notes', 'orderChannel', 'clientOrderId'
+        ])
+        && (!('clientOrderId' in data) || data.clientOrderId == null
+            || (data.clientOrderId is string && data.clientOrderId.size() <= 64))
+        && data.customerUid == request.auth.uid
+        && data.status == 'pendente'
+        // Pedido do site não é 'whatsapp': origem do checkout online.
+        && data.source in ['online', 'cardapio', 'site', 'web', 'app', 'delivery']
+        && isShortString(data.customerName, 120)
+        && data.customerPhone is string
+        && data.customerPhone.size() >= 8 && data.customerPhone.size() <= 20
+        && data.customerAddress is string && data.customerAddress.size() <= 300
+        && data.orderType in ['Entrega', 'Retirada']
+        && data.paymentMethod in ['Pix', 'Cartão', 'Cartao', 'Dinheiro']
+        && data.items is list
+        && data.items.size() >= 1 && data.items.size() <= 50
+        && isNonNegNumber(data.subtotal)
+        && isNonNegNumber(data.deliveryFee)
+        && isNonNegNumber(data.discountAmount)
+        && data.discountAmount <= data.subtotal
+        && isNonNegNumber(data.total)
+        // Coerência: total = subtotal - desconto + taxa (tolerância de
+        // 2 centavos para arredondamento de ponto flutuante).
+        && (data.total - (data.subtotal - data.discountAmount + data.deliveryFee)) >= -0.02
+        && (data.total - (data.subtotal - data.discountAmount + data.deliveryFee)) <= 0.02
+        && isTimeValue(data.createdAt)
+        // Troco (dinheiro): opcional, nunca negativo.
+        && (!('changeFor' in data) || data.changeFor == null
+            || isNonNegNumber(data.changeFor))
+        // Cliente não nasce "pago" nem "entregue".
+        && (!('paymentStatus' in data)
+            || data.paymentStatus in ['pendente', 'a_receber', 'nao_pago', 'não_pago'])
+        && (!('deliveredAt' in data) || data.deliveredAt == null)
+        && (!('couponCode' in data) || data.couponCode == null
+            || (data.couponCode is string && data.couponCode.size() <= 64))
+        && (!('couponStatus' in data) || data.couponStatus == null
+            || data.couponStatus in [
+              'none', 'pending', 'redeemed', 'applied', 'failed',
+              'sem_cupom', 'pendente', 'resgatado', 'aplicado', 'falhou'
+            ]);
+    }
+
+    // Pedido manual da equipe (balcão/telefone): validação mais leve, pois
+    // o operador é confiável e o formato pode variar (sem customerUid etc.).
+    function validStaffOrder(data) {
+      return data.keys().hasAll(['items', 'total', 'status', 'createdAt'])
+        && data.items is list && data.items.size() >= 1 && data.items.size() <= 100
+        && isNonNegNumber(data.total)
+        && data.status in [
+          'pendente', 'preparando', 'pronto', 'saiu_para_entrega',
+          'finalizado', 'entregue', 'cancelado'
+        ]
+        && (!('subtotal' in data) || isNonNegNumber(data.subtotal))
+        && (!('discountAmount' in data) || isNonNegNumber(data.discountAmount))
+        && (!('deliveryFee' in data) || isNonNegNumber(data.deliveryFee));
+    }
+
+    match /orders/{orderId} {
+      // Cliente lê somente o próprio pedido (acompanhamento e histórico
+      // consultam por customerUid == uid; a consulta precisa ter esse
+      // filtro, senão a listagem é negada — comportamento esperado).
+      // Equipe lê todos.
+      allow get, list: if isStaff()
+        || (signedIn() && resource.data.customerUid == request.auth.uid);
+
+      allow create: if (isStaff() && validStaffOrder(request.resource.data))
+        || (signedIn() && validCustomerOrder(request.resource.data));
+
+      // Equipe atualiza o pedido operacional (status, motoboy, pagamento,
+      // entrega, cancelamento, brinde...), mantendo sanidade nos valores.
+      allow update: if isStaff()
+        && (!('total' in request.resource.data)
+            || isNonNegNumber(request.resource.data.total))
+        && (!('status' in request.resource.data)
+            || request.resource.data.status in [
+              'pendente', 'preparando', 'pronto', 'saiu_para_entrega',
+              'finalizado', 'entregue', 'cancelado'
+            ]);
+
+      // Cliente atualiza SOMENTE o próprio pedido, ainda pendente, e só os
+      // campos do desfecho do cupom (fluxo atual do cardápio: grava o
+      // pedido, resgata o cupom na API externa e então registra o desconto).
+      //
+      // RISCO RESIDUAL CONHECIDO: sem backend, as regras não têm como
+      // confirmar que a API realmente resgatou o cupom; um cliente
+      // malicioso poderia tentar se dar desconto. As travas abaixo limitam
+      // (precisa ter cupom pendente no pedido, desconto <= subtotal, total
+      // coerente, uma única transição a partir de 'pending'), mas a
+      // correção definitiva é a API de cupons atualizar o pedido via
+      // Admin SDK e esta permissão do cliente ser removida. Tratar como
+      // pendência P0 com o fornecedor da API (ver README).
+      allow update: if signedIn()
+        && !isStaff()
+        && resource.data.customerUid == request.auth.uid
+        && resource.data.status == 'pendente'
+        && resource.data.couponCode is string
+        && resource.data.couponCode.size() > 0
+        && resource.data.couponStatus in ['pending', 'pendente']
+        && request.resource.data.diff(resource.data).affectedKeys()
+             .hasOnly(['couponStatus', 'discountAmount', 'total',
+                       'couponRedeemedAt', 'updatedAt'])
+        && request.resource.data.couponStatus in [
+             'redeemed', 'applied', 'failed', 'resgatado', 'aplicado', 'falhou'
+           ]
+        && isNonNegNumber(request.resource.data.discountAmount)
+        && request.resource.data.discountAmount <= resource.data.subtotal
+        && isNonNegNumber(request.resource.data.total)
+        && (request.resource.data.total
+            - (resource.data.subtotal
+               - request.resource.data.discountAmount
+               + resource.data.deliveryFee)) >= -0.02
+        && (request.resource.data.total
+            - (resource.data.subtotal
+               - request.resource.data.discountAmount
+               + resource.data.deliveryFee)) <= 0.02
+        // Se o resgate falhou, o desconto provisório da criação é zerado
+        // (fluxo do cardápio: pedido nasce com o desconto validado e o
+        // desfecho do resgate confirma ou remove esse desconto).
+        && (request.resource.data.couponStatus in ['redeemed', 'applied', 'resgatado', 'aplicado']
+            || request.resource.data.discountAmount == 0)
+        && (!('couponRedeemedAt' in request.resource.data)
+            || request.resource.data.couponRedeemedAt == null
+            || isTimeValue(request.resource.data.couponRedeemedAt));
+
+      allow delete: if isStaff();
+    }
+
+    // ------------------------------------------------------------------
+    // Dados internos: somente equipe
+    // customers (CRM/dados pessoais), coupons (o cardápio NÃO lê cupons;
+    // quem valida/resgata é a API externa) e cash_registers (caixa).
+    // ------------------------------------------------------------------
+    match /customers/{customerId} {
+      allow read, write: if isStaff();
+    }
+
+    match /coupons/{couponId} {
+      allow read, write: if isStaff();
+    }
+
+    match /cash_registers/{registerId} {
+      allow read, write: if isStaff();
+    }
+
+    // ------------------------------------------------------------------
+    // Auditoria (audit_logs) — Fase 2
+    // Registro append-only de ações da equipe (ex.: mudança de config,
+    // cancelamento de pedido, backup exportado). O payload é montado por
+    // BHShared.auditPayload (burguer-house-shared.js), que já remove
+    // telefone/endereço/segredos de `details`; as regras abaixo são a
+    // trava de verdade: só equipe não-anônima cria, o autor precisa ser
+    // quem está logado (actorUid == request.auth.uid), a forma é fechada
+    // e ninguém edita nem apaga depois (update/delete negados para todos,
+    // inclusive equipe — correção de auditoria é um novo registro).
+    // `createdAt` pode vir como serverTimestamp (timestamp) ou ISO do
+    // cliente; `createdAtIso` guarda o relógio do cliente.
+    // ------------------------------------------------------------------
+    match /audit_logs/{logId} {
+      allow read: if isStaff();
+      allow create: if isStaff()
+        && request.resource.data.keys().hasOnly([
+             'action', 'actorUid', 'actorEmail', 'targetType', 'targetId',
+             'details', 'createdAt', 'createdAtIso'
+           ])
+        && isShortString(request.resource.data.action, 120)
+        && request.resource.data.actorUid == request.auth.uid
+        && (!('actorEmail' in request.resource.data)
+            || request.resource.data.actorEmail == null
+            || (request.resource.data.actorEmail is string
+                && request.resource.data.actorEmail.size() <= 200))
+        && (!('targetType' in request.resource.data)
+            || request.resource.data.targetType == null
+            || (request.resource.data.targetType is string
+                && request.resource.data.targetType.size() <= 80))
+        && (!('targetId' in request.resource.data)
+            || request.resource.data.targetId == null
+            || (request.resource.data.targetId is string
+                && request.resource.data.targetId.size() <= 200))
+        && (!('details' in request.resource.data)
+            || request.resource.data.details is map)
+        && (!('createdAt' in request.resource.data)
+            || isTimeValue(request.resource.data.createdAt)
+            || request.resource.data.createdAt is string)
+        && (!('createdAtIso' in request.resource.data)
+            || request.resource.data.createdAtIso is string);
+      allow update, delete: if false;
+    }
+
+    // ------------------------------------------------------------------
+    // Precificação: somente o usuário autorizado (ver isPricingUser).
+    // Nem a equipe comum do PDV/Gestão acessa custos/fichas técnicas.
+    // ------------------------------------------------------------------
+    match /pricing_data/{documentId} {
+      allow read, write: if isPricingUser();
+    }
+
+    // ------------------------------------------------------------------
+    // Negação por padrão: qualquer coleção/documento não listado acima é
+    // inacessível pelo cliente. Coleção nova exige regra nova, revisada.
+    // ------------------------------------------------------------------
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

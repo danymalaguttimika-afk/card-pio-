@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#B71C1C">
+<title>Burguer House — sem conexão</title>
+<link rel="icon" href="favicon.ico">
+<style>
+  :root { --bh-red:#B71C1C; --bh-charcoal:#1E1E1E; --bh-mustard:#FFC107; --bh-paper:#F5F5F5; }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; min-height: 100vh; display: grid; place-items: center;
+    background: var(--bh-charcoal); color: var(--bh-paper);
+    font-family: Arial, Helvetica, sans-serif; padding: 24px; text-align: center;
+  }
+  .card { max-width: 420px; }
+  img { width: 120px; height: 120px; border-radius: 24px; }
+  h1 { font-family: Georgia, 'Times New Roman', serif; margin: 16px 0 8px; }
+  p { line-height: 1.6; color: #e8ddd0; }
+  button {
+    margin-top: 16px; padding: 14px 28px; border: 0; border-radius: 12px;
+    background: var(--bh-mustard); color: var(--bh-charcoal);
+    font-size: 1rem; font-weight: 900; cursor: pointer;
+  }
+  button:focus-visible { outline: 3px solid var(--bh-paper); outline-offset: 2px; }
+</style>
+</head>
+<body>
+  <main class="card">
+    <img src="bh-icon-192.png" alt="Logo da Burguer House">
+    <h1>Você está sem conexão</h1>
+    <p>Não conseguimos carregar a Burguer House agora. Verifique o Wi-Fi ou os
+       dados móveis e tente novamente — o cardápio e os pedidos precisam de
+       internet para funcionar.</p>
+    <button type="button" onclick="window.location.reload()">Tentar novamente</button>
+  </main>
+</body>
+</html>
