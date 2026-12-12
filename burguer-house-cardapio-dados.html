@@ -1320,5 +1320,49 @@
     });
   }
 </script>
+
+<!-- Botão Baixe o app (PWA): prompt nativo quando disponível; senão, instrução. -->
+<style>
+#bh-install-btn{position:fixed;left:12px;bottom:calc(88px + env(safe-area-inset-bottom));z-index:9998;background:#f3c251;color:#201d1a;border:0;border-radius:999px;padding:10px 16px;font:800 14px Arial,Helvetica,sans-serif;box-shadow:0 8px 24px rgba(0,0,0,.35);cursor:pointer}
+#bh-install-btn:active{transform:scale(.97)}
+#bh-install-hint{position:fixed;left:12px;bottom:calc(140px + env(safe-area-inset-bottom));z-index:9999;max-width:min(320px,calc(100vw - 24px));background:#201d1a;color:#fff;border:1px solid #f3c251;border-radius:16px;padding:14px 16px;font:14px/1.45 Arial,Helvetica,sans-serif;box-shadow:0 12px 32px rgba(0,0,0,.45)}
+#bh-install-hint b{color:#f3c251}
+#bh-install-hint button{margin-top:10px;background:#f3c251;color:#201d1a;border:0;border-radius:10px;padding:8px 14px;font-weight:800;cursor:pointer}
+@media(min-width:768px){#bh-install-btn{bottom:20px}#bh-install-hint{bottom:72px}}
+</style>
+<script>
+(function(){
+  var deferredPrompt=null;
+  function standalone(){return window.matchMedia('(display-mode: standalone)').matches||window.navigator.standalone===true;}
+  if(standalone())return;
+  var btn=document.createElement('button');
+  btn.id='bh-install-btn';btn.type='button';btn.textContent='\uD83D\uDCF2 Baixe o app';
+  btn.setAttribute('aria-label','Baixe o app');
+  var hint=null;
+  function hideHint(){if(hint){hint.remove();hint=null;}}
+  function showHint(){
+    hideHint();
+    var ua=navigator.userAgent||'';
+    var ios=/iphone|ipad|ipod/i.test(ua);
+    hint=document.createElement('div');hint.id='bh-install-hint';hint.setAttribute('role','dialog');
+    hint.innerHTML=ios
+      ?'<b>Instalar no iPhone/iPad</b><br>Toque em <b>Compartilhar</b> (quadrado com seta) e depois em <b>Adicionar à Tela de Início</b>.'
+      :'<b>Instalar no Android</b><br>Abra esta página no <b>Chrome</b>, toque no menu <b>\u22EE</b> e em <b>Instalar aplicativo</b>. Se você abriu pelo WhatsApp ou outro app, use \u201CAbrir no navegador\u201D primeiro.';
+    var close=document.createElement('button');close.type='button';close.textContent='Entendi';
+    close.addEventListener('click',hideHint);hint.appendChild(document.createElement('br'));hint.appendChild(close);
+    document.body.appendChild(hint);
+  }
+  window.addEventListener('beforeinstallprompt',function(e){e.preventDefault();deferredPrompt=e;});
+  window.addEventListener('appinstalled',function(){deferredPrompt=null;hideHint();btn.remove();});
+  btn.addEventListener('click',function(){
+    if(!deferredPrompt){showHint();return;}
+    var p=deferredPrompt;deferredPrompt=null;
+    p.prompt();
+    if(p.userChoice&&p.userChoice.then){p.userChoice.then(function(choice){if(choice&&choice.outcome==='accepted'){btn.remove();}}).catch(function(){});}
+  });
+  function mount(){if(!standalone()&&document.body&&!document.getElementById('bh-install-btn'))document.body.appendChild(btn);}
+  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',mount);else mount();
+})();
+</script>
 </body>
 </html>

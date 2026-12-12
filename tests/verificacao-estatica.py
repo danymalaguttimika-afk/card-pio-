@@ -340,6 +340,7 @@ def main() -> int:
     for manifest_nome, pagina in (
         ("manifest-cardapio.webmanifest", CARDAPIO),
         ("manifest-pdv.webmanifest", PDV),
+        ("manifest-gestao.webmanifest", GESTAO),
     ):
         caminho = root / manifest_nome
         if not caminho.is_file():
@@ -443,6 +444,24 @@ def main() -> int:
                "Gestão: backup via serializeBackup")
         exigir(textos[GESTAO], r"auditPayload|audit_logs",
                "Gestão: auditoria via auditPayload/audit_logs")
+        exigir(textos[GESTAO], r"manifest-gestao\.webmanifest",
+               "Gestão: manifest-gestao.webmanifest")
+        exigir(textos[GESTAO], r"serviceWorker\.register",
+               "Gestão: registra service-worker.js (PWA)")
+    for nome, rotulo in ((CARDAPIO, "cardápio"), (PDV, "PDV"), (GESTAO, "Gestão")):
+        if nome in textos:
+            exigir(textos[nome], r"bh-install-btn",
+                   f"{rotulo}: botão Baixe o app")
+            exigir(textos[nome], r"Baixe o app",
+                   f"{rotulo}: texto do botão é Baixe o app")
+            exigir(textos[nome], r"beforeinstallprompt",
+                   f"{rotulo}: captura beforeinstallprompt")
+            exigir(textos[nome], r"appinstalled",
+                   f"{rotulo}: trata appinstalled")
+            exigir(textos[nome], r"display-mode: standalone",
+                   f"{rotulo}: esconde botão se já instalado (standalone)")
+            exigir(textos[nome], r"Adicionar à Tela de Início",
+                   f"{rotulo}: instrução de instalação iPhone")
 
     # --- Fase 2: documentação ------------------------------------------------
     for nome in ("README.md", "CHECKLIST-HOMOLOGACAO.md"):

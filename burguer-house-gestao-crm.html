@@ -47,6 +47,10 @@
 @media(max-width:767px){.crm-app-shell>.crm-sidebar{position:fixed!important;left:0!important;right:0!important;top:auto!important;bottom:0!important;width:100%!important;height:76px!important;min-height:76px!important;display:flex!important;flex-direction:row!important;align-items:stretch!important;justify-content:space-around!important;gap:2px!important;padding:5px 5px calc(5px + env(safe-area-inset-bottom))!important;overflow:visible!important;border-right:0!important;border-top:1px solid #59423b!important;background:linear-gradient(180deg,#211917,#151313)!important;box-shadow:0 -9px 28px #0007!important;z-index:60!important}.crm-sidebar-brand,.crm-sidebar-label{display:none!important}.crm-sidebar .crm-nav-btn{flex:1 1 0;min-width:0!important;width:auto!important;min-height:60px;display:flex!important;flex-direction:column!important;align-items:center!important;justify-content:center!important;gap:2px!important;padding:5px 1px!important;text-align:center!important;white-space:nowrap!important;font-size:.57rem!important;border-radius:10px!important}.crm-nav-icon{min-width:0;font-size:1.05rem;line-height:1.1}.crm-nav-label{display:none!important}.crm-nav-short{display:block!important;max-width:100%;overflow:hidden;text-overflow:ellipsis;font-size:.55rem;line-height:1.1}.crm-nav-count{position:absolute;top:3px;right:calc(50% - 23px);min-width:17px;height:17px;margin:0;padding:0 4px;font-size:.55rem}.crm-sidebar .crm-nav-btn[class*="bg-amber-400"]{box-shadow:inset 0 -3px #f3c251,0 6px 15px #0003!important}.crm-app-shell>.crm-main{padding-bottom:105px!important}}
 @media(prefers-reduced-motion:reduce){.crm-sidebar .crm-nav-btn{animation:none!important;transition:none!important}}
 </style>
+<!-- PWA: Gestão instalável -->
+<meta name="theme-color" content="#B71C1C">
+<link rel="manifest" href="manifest-gestao.webmanifest">
+<link rel="apple-touch-icon" href="bh-icon-192.png">
 </head>
 <body>
 <div id="root"><div style="padding:48px;text-align:center;font-weight:bold">Iniciando Gestão CRM...</div></div>
@@ -166,7 +170,58 @@ function App(){
  const dashboardChartDays=Array.from({length:7},(_,i)=>{const d=new Date();d.setHours(0,0,0,0);d.setDate(d.getDate()-(6-i));const start=d.getTime(),end=start+86400000;const revenue=orders.filter(o=>{const t=toMillis(o.createdAt);return t>=start&&t<end&&o.status!=='cancelado'&&(!officialMillis||t>=officialMillis)}).reduce((sum,o)=>sum+Number(o.total||0),0);return{label:d.toLocaleDateString('pt-BR',{weekday:'short'}).replace('.',''),revenue}});const dashboardChartMax=Math.max(1,...dashboardChartDays.map(d=>d.revenue));
  const dashboardChannels={};dashboardTodayValid.forEach(o=>{const k=channelLabel(o);dashboardChannels[k]=(dashboardChannels[k]||0)+1});const dashboardChannelRows=Object.entries(dashboardChannels).sort((a,b)=>b[1]-a[1]);
  const dashboardTopProducts={};dashboardTodayValid.forEach(o=>(o.items||[]).forEach(i=>{dashboardTopProducts[i.name]=(dashboardTopProducts[i.name]||0)+Number(i.quantity||1)}));const dashboardTopProductRows=Object.entries(dashboardTopProducts).sort((a,b)=>b[1]-a[1]).slice(0,5);
- const printCashRecord=c=>{const active=(c.withdrawals||[]).filter(w=>!w.voided);const withdrawalsHtml=active.length?active.map(w=>`<li>${escapeHtml(w.reason)} — ${money(w.amount)} (${dateTime(w.createdAt)})</li>`).join(''):'<li>Nenhuma retirada</li>';const diff=Number(c.cashDifference||0);const html=`<html><head><title>Fechamento de caixa</title><style>body{font-family:Arial;padding:24px;max-width:620px;margin:auto;color:#171717}.row{display:flex;justify-content:space-between;padding:7px 0;border-bottom:1px solid #ddd}.total{font-size:18px;font-weight:bold}small{color:#666}</style></head><body><h2>BURGUER HOUSE — Fechamento de caixa</h2><small>Abertura: ${escapeHtml(dateTime(c.openedAt))} · Fechamento: ${escapeHtml(dateTime(c.closedAt))}<br>Responsável: ${escapeHtml(c.closedBy||c.openedBy||'—')}</small><div class="row"><span>Vendas totais</span><b>${money(c.totalSales)}</b></div><div class="row"><span>Pix</span><b>${money(c.pixSales)}</b></div><div class="row"><span>Cartão</span><b>${money(c.cardSales)}</b></div><div class="row"><span>Dinheiro</span><b>${money(c.cashSales)}</b></div><div class="row"><span>Troco inicial</span><b>${money(c.openingChange)}</b></div><div class="row"><span>Retiradas</span><b>${money(c.totalWithdrawals)}</b></div><div class="row"><span>Dinheiro contado</span><b>${money(c.countedCash)}</b></div><div class="row total"><span>Diferença</span><b>${diff===0?'Sem diferença':`${diff<0?'Falta':'Sobra'} ${money(Math.abs(diff))}`}</b></div><p>Observação: ${escapeHtml(c.closingNote||'—')}</p><h3>Retiradas registradas</h3><ul>${withdrawalsHtml}</ul></body></html>`;const w=window.open('','_blank');if(!w)return notify('Permita pop-ups para imprimir.');w.document.write(html);w.document.close();w.focus();w.print()};
+ const printCashRecord=c=>{const active=(c.withdrawals||[]).filter(w=>!w.voided);const withdrawalsHtml=active.length?active.map(w=>`<li>${escapeHtml(w.reason)} — ${money(w.amount)} (${dateTime(w.createdAt)})</li>`).join(''):'<li>Nenhuma retirada</li>';const diff=Number(c.cashDifference||0);const html=`<html><head><title>Fechamento de caixa</title><style>body{font-family:Arial;padding:24px;max-width:620px;margin:auto;color:#171717}.row{display:flex;justify-content:space-between;padding:7px 0;border-bottom:1px solid #ddd}.total{font-size:18px;font-weight:bold}small{color:#666}</style></head><body><h2>BURGUER HOUSE — Fechamento de caixa</h2><small>Abertura: ${escapeHtml(dateTime(c.openedAt))} · Fechamento: ${escapeHtml(dateTime(c.closedAt))}<br>Responsável: ${escapeHtml(c.closedBy||c.openedBy||'—')}</small><div class="row"><span>Vendas totais</span><b>${money(c.totalSales)}</b></div><div class="row"><span>Pix</span><b>${money(c.pixSales)}</b></div><div class="row"><span>Cartão</span><b>${money(c.cardSales)}</b></div><div class="row"><span>Dinheiro</span><b>${money(c.cashSales)}</b></div><div class="row"><span>Troco inicial</span><b>${money(c.openingChange)}</b></div><div class="row"><span>Retiradas</span><b>${money(c.totalWithdrawals)}</b></div><div class="row"><span>Dinheiro contado</span><b>${money(c.countedCash)}</b></div><div class="row total"><span>Diferença</span><b>${diff===0?'Sem diferença':`${diff<0?'Falta':'Sobra'} ${money(Math.abs(diff))}`}</b></div><p>Observação: ${escapeHtml(c.closingNote||'—')}</p><h3>Retiradas registradas</h3><ul>${withdrawalsHtml}</ul>
+<!-- Botão Baixe o app (PWA): prompt nativo quando disponível; senão, instrução. -->
+<style>
+#bh-install-btn{position:fixed;left:12px;bottom:calc(88px + env(safe-area-inset-bottom));z-index:9998;background:#f3c251;color:#201d1a;border:0;border-radius:999px;padding:10px 16px;font:800 14px Arial,Helvetica,sans-serif;box-shadow:0 8px 24px rgba(0,0,0,.35);cursor:pointer}
+#bh-install-btn:active{transform:scale(.97)}
+#bh-install-hint{position:fixed;left:12px;bottom:calc(140px + env(safe-area-inset-bottom));z-index:9999;max-width:min(320px,calc(100vw - 24px));background:#201d1a;color:#fff;border:1px solid #f3c251;border-radius:16px;padding:14px 16px;font:14px/1.45 Arial,Helvetica,sans-serif;box-shadow:0 12px 32px rgba(0,0,0,.45)}
+#bh-install-hint b{color:#f3c251}
+#bh-install-hint button{margin-top:10px;background:#f3c251;color:#201d1a;border:0;border-radius:10px;padding:8px 14px;font-weight:800;cursor:pointer}
+@media(min-width:768px){#bh-install-btn{bottom:20px}#bh-install-hint{bottom:72px}}
+</style>
+<script>
+(function(){
+  var deferredPrompt=null;
+  function standalone(){return window.matchMedia('(display-mode: standalone)').matches||window.navigator.standalone===true;}
+  if(standalone())return;
+  var btn=document.createElement('button');
+  btn.id='bh-install-btn';btn.type='button';btn.textContent='\uD83D\uDCF2 Baixe o app';
+  btn.setAttribute('aria-label','Baixe o app');
+  var hint=null;
+  function hideHint(){if(hint){hint.remove();hint=null;}}
+  function showHint(){
+    hideHint();
+    var ua=navigator.userAgent||'';
+    var ios=/iphone|ipad|ipod/i.test(ua);
+    hint=document.createElement('div');hint.id='bh-install-hint';hint.setAttribute('role','dialog');
+    hint.innerHTML=ios
+      ?'<b>Instalar no iPhone/iPad</b><br>Toque em <b>Compartilhar</b> (quadrado com seta) e depois em <b>Adicionar à Tela de Início</b>.'
+      :'<b>Instalar no Android</b><br>Abra esta página no <b>Chrome</b>, toque no menu <b>\u22EE</b> e em <b>Instalar aplicativo</b>. Se você abriu pelo WhatsApp ou outro app, use \u201CAbrir no navegador\u201D primeiro.';
+    var close=document.createElement('button');close.type='button';close.textContent='Entendi';
+    close.addEventListener('click',hideHint);hint.appendChild(document.createElement('br'));hint.appendChild(close);
+    document.body.appendChild(hint);
+  }
+  window.addEventListener('beforeinstallprompt',function(e){e.preventDefault();deferredPrompt=e;});
+  window.addEventListener('appinstalled',function(){deferredPrompt=null;hideHint();btn.remove();});
+  btn.addEventListener('click',function(){
+    if(!deferredPrompt){showHint();return;}
+    var p=deferredPrompt;deferredPrompt=null;
+    p.prompt();
+    if(p.userChoice&&p.userChoice.then){p.userChoice.then(function(choice){if(choice&&choice.outcome==='accepted'){btn.remove();}}).catch(function(){});}
+  });
+  function mount(){if(!standalone()&&document.body&&!document.getElementById('bh-install-btn'))document.body.appendChild(btn);}
+  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',mount);else mount();
+})();
+</script>
+<script>
+  if ('serviceWorker' in navigator) {
+    window.addEventListener('load', function () {
+      navigator.serviceWorker.register('service-worker.js').catch(function () {});
+    });
+  }
+</script>
+</body></html>`;const w=window.open('','_blank');if(!w)return notify('Permita pop-ups para imprimir.');w.document.write(html);w.document.close();w.focus();w.print()};
  const bhDraft=normalizeBusinessHours(storeDraft.businessHours);
  const storeStatus=bhEvaluateStoreHours(storeConfig,new Date(nowTick));
  const storeSourceLabel={override:'override manual',schedule:'horário programado',manual:'status manual salvo'}[storeStatus.source]||storeStatus.source||'manual';
