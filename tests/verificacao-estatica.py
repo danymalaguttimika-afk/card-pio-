@@ -216,6 +216,25 @@ def main() -> int:
                "PDV: runTransaction (caixa/abertura sem duplicar)")
         exigir(t, r"source\s*:\s*[\"']manual[\"']",
                "PDV: pedido manual com source 'manual'")
+        # Fluxo balcão/retirada: pago+retirado em um clique e telefone opcional
+        exigir(t, r"Pago e retirado — concluir",
+               "PDV: botão combinado pago+retirado na retirada pronta")
+        exigir(t, r"Entregar e concluir",
+               "PDV: botão entregar e concluir (retirada já paga)")
+        exigir(t, r"markPaidAndPickedUp[\s\S]{0,400}runTransaction",
+               "PDV: pago+retirado em uma transação")
+        exigir(t, r"pedido_pago_retirado",
+               "PDV: auditoria do evento pago+retirado")
+        exigir(t, r"isConcluded",
+               "PDV: selo/contagem de pedido concluído")
+        exigir(t, r"phoneOptional\s*=\s*orderType===\'Retirada\'",
+               "PDV: telefone opcional na retirada/balcão")
+        exigir(t, r"Marcar só pago",
+               "PDV: opção separada de marcar só pago")
+        exigir(t, r"isOnlineOrder",
+               "PDV: identifica pedido online do cardápio")
+        exigir(t, r"!pickup\|\|isOnlineOrder\(order\)",
+               "PDV: WhatsApp de pronto p/ retirada só p/ pedido online (balcão não avisa)")
 
     # --- Gestão/CRM --------------------------------------------------------
     if GESTAO in textos:
