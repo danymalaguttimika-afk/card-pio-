@@ -451,7 +451,9 @@ def main() -> int:
     for nome, rotulo in ((CARDAPIO, "cardápio"), (PDV, "PDV"), (GESTAO, "Gestão")):
         if nome in textos:
             exigir(textos[nome], r"bh-install-btn",
-                   f"{rotulo}: botão Instalar aplicativo")
+                   f"{rotulo}: botão Baixe o app")
+            exigir(textos[nome], r"Baixe o app",
+                   f"{rotulo}: texto do botão é Baixe o app")
             exigir(textos[nome], r"beforeinstallprompt",
                    f"{rotulo}: captura beforeinstallprompt")
             exigir(textos[nome], r"appinstalled",

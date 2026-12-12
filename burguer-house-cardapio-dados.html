@@ -1321,7 +1321,7 @@
   }
 </script>
 
-<!-- Botão Instalar aplicativo (PWA): prompt nativo quando disponível; senão, instrução. -->
+<!-- Botão Baixe o app (PWA): prompt nativo quando disponível; senão, instrução. -->
 <style>
 #bh-install-btn{position:fixed;left:12px;bottom:calc(88px + env(safe-area-inset-bottom));z-index:9998;background:#f3c251;color:#201d1a;border:0;border-radius:999px;padding:10px 16px;font:800 14px Arial,Helvetica,sans-serif;box-shadow:0 8px 24px rgba(0,0,0,.35);cursor:pointer}
 #bh-install-btn:active{transform:scale(.97)}
@@ -1336,8 +1336,8 @@
   function standalone(){return window.matchMedia('(display-mode: standalone)').matches||window.navigator.standalone===true;}
   if(standalone())return;
   var btn=document.createElement('button');
-  btn.id='bh-install-btn';btn.type='button';btn.textContent='\uD83D\uDCF2 Instalar aplicativo';
-  btn.setAttribute('aria-label','Instalar aplicativo');
+  btn.id='bh-install-btn';btn.type='button';btn.textContent='\uD83D\uDCF2 Baixe o app';
+  btn.setAttribute('aria-label','Baixe o app');
   var hint=null;
   function hideHint(){if(hint){hint.remove();hint=null;}}
   function showHint(){

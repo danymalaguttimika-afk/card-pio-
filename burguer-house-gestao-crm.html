@@ -171,7 +171,7 @@ function App(){
  const dashboardChannels={};dashboardTodayValid.forEach(o=>{const k=channelLabel(o);dashboardChannels[k]=(dashboardChannels[k]||0)+1});const dashboardChannelRows=Object.entries(dashboardChannels).sort((a,b)=>b[1]-a[1]);
  const dashboardTopProducts={};dashboardTodayValid.forEach(o=>(o.items||[]).forEach(i=>{dashboardTopProducts[i.name]=(dashboardTopProducts[i.name]||0)+Number(i.quantity||1)}));const dashboardTopProductRows=Object.entries(dashboardTopProducts).sort((a,b)=>b[1]-a[1]).slice(0,5);
  const printCashRecord=c=>{const active=(c.withdrawals||[]).filter(w=>!w.voided);const withdrawalsHtml=active.length?active.map(w=>`<li>${escapeHtml(w.reason)} — ${money(w.amount)} (${dateTime(w.createdAt)})</li>`).join(''):'<li>Nenhuma retirada</li>';const diff=Number(c.cashDifference||0);const html=`<html><head><title>Fechamento de caixa</title><style>body{font-family:Arial;padding:24px;max-width:620px;margin:auto;color:#171717}.row{display:flex;justify-content:space-between;padding:7px 0;border-bottom:1px solid #ddd}.total{font-size:18px;font-weight:bold}small{color:#666}</style></head><body><h2>BURGUER HOUSE — Fechamento de caixa</h2><small>Abertura: ${escapeHtml(dateTime(c.openedAt))} · Fechamento: ${escapeHtml(dateTime(c.closedAt))}<br>Responsável: ${escapeHtml(c.closedBy||c.openedBy||'—')}</small><div class="row"><span>Vendas totais</span><b>${money(c.totalSales)}</b></div><div class="row"><span>Pix</span><b>${money(c.pixSales)}</b></div><div class="row"><span>Cartão</span><b>${money(c.cardSales)}</b></div><div class="row"><span>Dinheiro</span><b>${money(c.cashSales)}</b></div><div class="row"><span>Troco inicial</span><b>${money(c.openingChange)}</b></div><div class="row"><span>Retiradas</span><b>${money(c.totalWithdrawals)}</b></div><div class="row"><span>Dinheiro contado</span><b>${money(c.countedCash)}</b></div><div class="row total"><span>Diferença</span><b>${diff===0?'Sem diferença':`${diff<0?'Falta':'Sobra'} ${money(Math.abs(diff))}`}</b></div><p>Observação: ${escapeHtml(c.closingNote||'—')}</p><h3>Retiradas registradas</h3><ul>${withdrawalsHtml}</ul>
-<!-- Botão Instalar aplicativo (PWA): prompt nativo quando disponível; senão, instrução. -->
+<!-- Botão Baixe o app (PWA): prompt nativo quando disponível; senão, instrução. -->
 <style>
 #bh-install-btn{position:fixed;left:12px;bottom:calc(88px + env(safe-area-inset-bottom));z-index:9998;background:#f3c251;color:#201d1a;border:0;border-radius:999px;padding:10px 16px;font:800 14px Arial,Helvetica,sans-serif;box-shadow:0 8px 24px rgba(0,0,0,.35);cursor:pointer}
 #bh-install-btn:active{transform:scale(.97)}
@@ -186,8 +186,8 @@ function App(){
   function standalone(){return window.matchMedia('(display-mode: standalone)').matches||window.navigator.standalone===true;}
   if(standalone())return;
   var btn=document.createElement('button');
-  btn.id='bh-install-btn';btn.type='button';btn.textContent='\uD83D\uDCF2 Instalar aplicativo';
-  btn.setAttribute('aria-label','Instalar aplicativo');
+  btn.id='bh-install-btn';btn.type='button';btn.textContent='\uD83D\uDCF2 Baixe o app';
+  btn.setAttribute('aria-label','Baixe o app');
   var hint=null;
   function hideHint(){if(hint){hint.remove();hint=null;}}
   function showHint(){
