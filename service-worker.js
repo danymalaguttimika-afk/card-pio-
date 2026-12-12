@@ -33,6 +33,9 @@ var PRECACHE_URLS = [
   'bh-icon-crm-192.png',
   'bh-icon-crm-512.png',
   'bh-icon-crm-maskable-512.png',
+  'bh-icon-pdv-192.png',
+  'bh-icon-pdv-512.png',
+  'bh-icon-pdv-maskable-512.png',
   'favicon.ico'
 ];
 
