@@ -448,20 +448,27 @@ def main() -> int:
                "Gestão: manifest-gestao.webmanifest")
         exigir(textos[GESTAO], r"serviceWorker\.register",
                "Gestão: registra service-worker.js (PWA)")
-    for nome, rotulo in ((CARDAPIO, "cardápio"), (PDV, "PDV"), (GESTAO, "Gestão")):
+    # Botão "Baixe o app" só no cardápio (tela do cliente); PDV/Gestão são
+    # instaláveis pelo navegador, sem botão. Regressão PR #3: o bloco do
+    # botão foi inserido dentro de template de impressão no PDV/CRM e o
+    # </script> interno encerrava o script principal, quebrando a tela.
+    if CARDAPIO in textos:
+        exigir(textos[CARDAPIO], r"bh-install-btn",
+               "cardápio: botão Baixe o app")
+        exigir(textos[CARDAPIO], r"Baixe o app",
+               "cardápio: texto do botão é Baixe o app")
+        exigir(textos[CARDAPIO], r"beforeinstallprompt",
+               "cardápio: captura beforeinstallprompt")
+        exigir(textos[CARDAPIO], r"appinstalled",
+               "cardápio: trata appinstalled")
+        exigir(textos[CARDAPIO], r"display-mode: standalone",
+               "cardápio: esconde botão se já instalado (standalone)")
+        exigir(textos[CARDAPIO], r"Adicionar à Tela de Início",
+               "cardápio: instrução de instalação iPhone")
+    for nome, rotulo in ((PDV, "PDV"), (GESTAO, "Gestão")):
         if nome in textos:
-            exigir(textos[nome], r"bh-install-btn",
-                   f"{rotulo}: botão Baixe o app")
-            exigir(textos[nome], r"Baixe o app",
-                   f"{rotulo}: texto do botão é Baixe o app")
-            exigir(textos[nome], r"beforeinstallprompt",
-                   f"{rotulo}: captura beforeinstallprompt")
-            exigir(textos[nome], r"appinstalled",
-                   f"{rotulo}: trata appinstalled")
-            exigir(textos[nome], r"display-mode: standalone",
-                   f"{rotulo}: esconde botão se já instalado (standalone)")
-            exigir(textos[nome], r"Adicionar à Tela de Início",
-                   f"{rotulo}: instrução de instalação iPhone")
+            proibir(textos[nome], r"bh-install-btn|Baixe o app",
+                    f"{rotulo}: sem botão Baixe o app (só cardápio)")
 
     # --- Fase 2: documentação ------------------------------------------------
     for nome in ("README.md", "CHECKLIST-HOMOLOGACAO.md"):
