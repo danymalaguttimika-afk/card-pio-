@@ -235,6 +235,19 @@ def main() -> int:
                "PDV: identifica pedido online do cardápio")
         exigir(t, r"!pickup\|\|isOnlineOrder\(order\)",
                "PDV: WhatsApp de pronto p/ retirada só p/ pedido online (balcão não avisa)")
+        # Entrega finaliza no despacho (sem etapa "Marcar entregue")
+        exigir(t, r"dispatched_delivered",
+               "PDV: despacho de entrega grava histórico dispatched_delivered")
+        exigir(t, r"finishOrder[\s\S]{0,600}deliveredAt:order\.deliveredAt\|\|now",
+               "PDV: despacho de entrega grava deliveredAt/deliveredBy")
+        exigir(t, r"Saiu para entrega",
+               "PDV: entrega finalizada exibe Saiu para entrega")
+        exigir(t, r"isDeliveryDone",
+               "PDV: entrega legada finalizada sem deliveredAt conta como entregue")
+        if "Marcar entregue" in t:
+            falha("PDV: sem botão Marcar entregue", "entrega deve finalizar no despacho")
+        else:
+            ok("PDV: sem botão Marcar entregue (finaliza no despacho)")
 
     # --- Gestão/CRM --------------------------------------------------------
     if GESTAO in textos:
