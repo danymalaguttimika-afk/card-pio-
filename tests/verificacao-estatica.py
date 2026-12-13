@@ -495,6 +495,23 @@ def main() -> int:
                "cardápio: esconde botão se já instalado (standalone)")
         exigir(textos[CARDAPIO], r"Adicionar à Tela de Início",
                "cardápio: instrução de instalação iPhone")
+        # Cliente no WhatsApp/webview não instala direto: o botão abre o
+        # cardápio no Chrome via intent, já com ?instalar=1, onde o prompt
+        # nativo fica a um toque (sem explicar três pontinhos).
+        exigir(textos[CARDAPIO], r"intent://",
+               "cardápio: botão abre Chrome via intent no Android/webview")
+        exigir(textos[CARDAPIO], r"package=com\.android\.chrome",
+               "cardápio: intent mira o Chrome Android")
+        exigir(textos[CARDAPIO], r"S\.browser_fallback_url=",
+               "cardápio: intent com fallback para URL normal")
+        exigir(textos[CARDAPIO], r"searchParams\.set\('instalar','1'\)",
+               "cardápio: destino do intent leva ?instalar=1")
+        exigir(textos[CARDAPIO], r"get\('instalar'\)==='1'",
+               "cardápio: trata parâmetro ?instalar=1 ao carregar")
+        exigir(textos[CARDAPIO], r"bh-install-pulse",
+               "cardápio: botão pulsante quando ?instalar=1")
+        exigir(textos[CARDAPIO], r"WhatsApp\|Instagram",
+               "cardápio: detecta webview WhatsApp/Instagram")
     for nome, rotulo in ((PDV, "PDV"), (GESTAO, "Gestão")):
         if nome in textos:
             proibir(textos[nome], r"bh-install-btn|Baixe o app",
